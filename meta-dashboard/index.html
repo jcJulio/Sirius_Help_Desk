@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sirius — Monitor Meta Ads</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --bg2: #1a1d27;
+      --bg3: #21253a;
+      --border: #2c3149;
+      --text: #e8eaf6;
+      --text2: #8c91b0;
+      --green: #22c55e;
+      --green-bg: #14532d22;
+      --yellow: #eab308;
+      --yellow-bg: #71350022;
+      --orange: #f97316;
+      --orange-bg: #7c290022;
+      --red: #ef4444;
+      --red-bg: #7f1d1d22;
+      --blue: #3b82f6;
+      --blue-bg: #1e3a5f22;
+      --gray: #6b7280;
+      --gray-bg: #37415122;
+      --accent: #6366f1;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ─── TOKEN MODAL ─────────────────────────────────── */
+    #token-modal {
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(0,0,0,.75);
+      display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+    #token-modal.hidden { display: none; }
+    .modal-box {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 36px;
+      width: min(480px, 95vw);
+    }
+    .modal-box h2 { font-size: 1.4rem; font-weight: 700; margin-bottom: 8px; }
+    .modal-box p  { color: var(--text2); font-size: .875rem; margin-bottom: 24px; line-height: 1.6; }
+    .modal-box input {
+      width: 100%;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      color: var(--text);
+      font-family: monospace;
+      font-size: .85rem;
+      outline: none;
+      margin-bottom: 12px;
+    }
+    .modal-box input:focus { border-color: var(--accent); }
+
+    /* ─── BUTTONS ─────────────────────────────────────── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 10px 18px; border-radius: 8px; border: none;
+      font-size: .875rem; font-weight: 600; cursor: pointer;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn:hover { opacity: .88; }
+    .btn:active { transform: scale(.97); }
+    .btn-primary   { background: var(--accent); color: #fff; width: 100%; justify-content: center; padding: 12px; }
+    .btn-secondary { background: var(--bg3); color: var(--text); border: 1px solid var(--border); }
+    .btn-icon      { background: var(--bg3); color: var(--text2); border: 1px solid var(--border); padding: 8px 12px; }
+
+    /* ─── LAYOUT ──────────────────────────────────────── */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 28px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg2);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo-icon {
+      width: 36px; height: 36px; border-radius: 8px;
+      background: var(--accent); display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem;
+    }
+    .logo-text { font-size: 1.1rem; font-weight: 700; }
+    .logo-sub  { font-size: .7rem; color: var(--text2); font-weight: 400; }
+    .header-right { display: flex; align-items: center; gap: 10px; }
+    #last-update { font-size: .75rem; color: var(--text2); }
+
+    main { padding: 24px 28px; max-width: 1600px; margin: 0 auto; }
+
+    /* ─── SUMMARY CARDS ───────────────────────────────── */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px; margin-bottom: 24px;
+    }
+    .summary-card {
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px 20px;
+    }
+    .summary-label { font-size: .75rem; color: var(--text2); text-transform: uppercase; letter-spacing: .06em; }
+    .summary-value { font-size: 2rem; font-weight: 800; margin: 4px 0 2px; }
+    .summary-sub   { font-size: .75rem; color: var(--text2); }
+    .summary-card.s-green  { border-color: #22c55e33; }
+    .summary-card.s-yellow { border-color: #eab30833; }
+    .summary-card.s-red    { border-color: #ef444433; }
+    .summary-card.s-blue   { border-color: #3b82f633; }
+
+    /* ─── TOOLBAR ─────────────────────────────────────── */
+    .toolbar {
+      display: flex; align-items: center; gap: 12px; margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .search-wrap {
+      flex: 1; min-width: 220px;
+      position: relative;
+    }
+    .search-wrap input {
+      width: 100%;
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 12px 9px 36px;
+      color: var(--text); font-size: .875rem; outline: none;
+    }
+    .search-wrap input:focus { border-color: var(--accent); }
+    .search-wrap .search-icon {
+      position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+      color: var(--text2); pointer-events: none;
+    }
+    .filter-group { display: flex; gap: 6px; flex-wrap: wrap; }
+    .filter-btn {
+      padding: 7px 14px; border-radius: 20px; border: 1px solid var(--border);
+      background: var(--bg2); color: var(--text2); font-size: .8rem;
+      font-weight: 500; cursor: pointer; transition: all .15s;
+    }
+    .filter-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .filter-btn:hover:not(.active) { border-color: var(--text2); color: var(--text); }
+
+    /* ─── ACCOUNT CARDS GRID ─────────────────────────── */
+    #accounts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+    }
+
+    /* ─── ACCOUNT CARD ───────────────────────────────── */
+    .account-card {
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 14px; overflow: hidden;
+      transition: transform .15s, box-shadow .15s;
+    }
+    .account-card:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(0,0,0,.4); }
+    .card-header {
+      display: flex; align-items: flex-start; gap: 12px;
+      padding: 16px 16px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .status-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      flex-shrink: 0; margin-top: 5px;
+    }
+    .status-dot.green  { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .status-dot.yellow { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); }
+    .status-dot.orange { background: var(--orange); box-shadow: 0 0 8px var(--orange); }
+    .status-dot.red    { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    .status-dot.blue   { background: var(--blue); box-shadow: 0 0 8px var(--blue); }
+    .status-dot.gray   { background: var(--gray); }
+    .card-titles { flex: 1; min-width: 0; }
+    .card-name {
+      font-size: .9rem; font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .card-biz { font-size: .75rem; color: var(--text2); margin-top: 2px; }
+    .card-id  { font-size: .7rem; color: var(--border); margin-top: 2px; font-family: monospace; }
+    .status-badge {
+      font-size: .65rem; font-weight: 700; padding: 3px 8px;
+      border-radius: 20px; text-transform: uppercase; letter-spacing: .06em;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .badge-green  { background: var(--green-bg);  color: var(--green);  border: 1px solid #22c55e44; }
+    .badge-yellow { background: var(--yellow-bg); color: var(--yellow); border: 1px solid #eab30844; }
+    .badge-orange { background: var(--orange-bg); color: var(--orange); border: 1px solid #f9731644; }
+    .badge-red    { background: var(--red-bg);    color: var(--red);    border: 1px solid #ef444444; }
+    .badge-blue   { background: var(--blue-bg);   color: var(--blue);   border: 1px solid #3b82f644; }
+    .badge-gray   { background: var(--gray-bg);   color: var(--gray);   border: 1px solid #6b728044; }
+
+    .card-body { padding: 14px 16px; }
+
+    /* ─── METRIC ROWS ─────────────────────────────────── */
+    .metrics-row {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 10px; margin-bottom: 12px;
+    }
+    .metric {
+      background: var(--bg3); border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .metric-label { font-size: .7rem; color: var(--text2); text-transform: uppercase; letter-spacing: .05em; }
+    .metric-value { font-size: 1.2rem; font-weight: 700; margin-top: 2px; }
+    .metric-value.big { font-size: 1.6rem; }
+    .metric-value.green  { color: var(--green); }
+    .metric-value.yellow { color: var(--yellow); }
+    .metric-value.orange { color: var(--orange); }
+    .metric-value.red    { color: var(--red); }
+
+    /* ─── ISSUES LIST ─────────────────────────────────── */
+    .issues-list { display: flex; flex-direction: column; gap: 6px; }
+    .issue-item {
+      display: flex; align-items: center; gap: 8px;
+      font-size: .78rem; padding: 7px 10px;
+      background: var(--bg3); border-radius: 6px;
+    }
+    .issue-item .issue-icon { font-size: 1rem; flex-shrink: 0; }
+    .issue-item .issue-text { color: var(--text2); flex: 1; }
+    .issue-item.ok   .issue-text { color: var(--green); }
+    .issue-item.warn .issue-text { color: var(--yellow); }
+    .issue-item.err  .issue-text { color: var(--red); }
+
+    /* ─── LOADING ─────────────────────────────────────── */
+    .skeleton {
+      background: linear-gradient(90deg, var(--bg2) 25%, var(--bg3) 50%, var(--bg2) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+      border-radius: 8px;
+    }
+    @keyframes shimmer {
+      from { background-position: 200% 0; }
+      to   { background-position: -200% 0; }
+    }
+    .skeleton-card {
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; height: 220px;
+    }
+
+    /* ─── EMPTY / ERROR ───────────────────────────────── */
+    #empty-state {
+      grid-column: 1/-1; text-align: center;
+      padding: 60px 20px; color: var(--text2);
+    }
+    #empty-state .big-icon { font-size: 3rem; margin-bottom: 12px; }
+    #empty-state p { font-size: .9rem; }
+
+    /* ─── SPINNER ─────────────────────────────────────── */
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid var(--border); border-top-color: var(--accent);
+      border-radius: 50%; animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ─── SCROLLBAR ───────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    @media (max-width: 600px) {
+      header { padding: 14px 16px; }
+      main   { padding: 16px; }
+      .logo-sub { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── TOKEN MODAL ──────────────────────────────────────── -->
+<div id="token-modal">
+  <div class="modal-box">
+    <div class="logo" style="margin-bottom:20px">
+      <div class="logo-icon">📡</div>
+      <div>
+        <div class="logo-text">Sirius</div>
+        <div class="logo-sub">Monitor Meta Ads</div>
+      </div>
+    </div>
+    <h2>Conectar ao Meta Ads</h2>
+    <p>Cole seu <strong>Access Token</strong> do Facebook para carregar os dados das contas dos seus clientes. O token fica salvo apenas no seu navegador (localStorage).</p>
+    <input type="password" id="token-input" placeholder="EAAxxxxxxxxxxxxxxxx..." autocomplete="off" />
+    <button class="btn btn-primary" id="connect-btn">🔗 Conectar</button>
+    <div id="token-error" style="color:var(--red);font-size:.8rem;margin-top:10px;display:none"></div>
+  </div>
+</div>
+
+<!-- ── HEADER ────────────────────────────────────────────── -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">📡</div>
+    <div>
+      <div class="logo-text">Sirius</div>
+      <div class="logo-sub">Monitor Meta Ads</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <span id="last-update"></span>
+    <button class="btn btn-icon" id="refresh-btn" title="Atualizar dados">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <path d="M1 4v6h6"/><path d="M23 20v-6h-6"/>
+        <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4-4.64 4.36A9 9 0 0 1 3.51 15"/>
+      </svg>
+      Atualizar
+    </button>
+    <button class="btn btn-icon" id="token-btn" title="Trocar token">🔑 Token</button>
+  </div>
+</header>
+
+<!-- ── MAIN ──────────────────────────────────────────────── -->
+<main>
+
+  <!-- Summary row -->
+  <div class="summary-grid" id="summary-grid">
+    <div class="summary-card s-blue">
+      <div class="summary-label">Total de Contas</div>
+      <div class="summary-value" id="s-total">–</div>
+      <div class="summary-sub">contas conectadas</div>
+    </div>
+    <div class="summary-card s-green">
+      <div class="summary-label">Campanhas Ativas</div>
+      <div class="summary-value" id="s-campaigns">–</div>
+      <div class="summary-sub">em veiculação agora</div>
+    </div>
+    <div class="summary-card s-yellow">
+      <div class="summary-label">Sem Pagamento</div>
+      <div class="summary-value" id="s-nopay">–</div>
+      <div class="summary-sub">sem método cadastrado</div>
+    </div>
+    <div class="summary-card s-red">
+      <div class="summary-label">Prob. Pagamento</div>
+      <div class="summary-value" id="s-issues">–</div>
+      <div class="summary-sub">UNSETTLED ou DISABLED</div>
+    </div>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="search-wrap">
+      <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+      </svg>
+      <input type="text" id="search-input" placeholder="Buscar conta ou cliente...">
+    </div>
+    <div class="filter-group">
+      <button class="filter-btn active" data-filter="all">Todas</button>
+      <button class="filter-btn" data-filter="ok">✅ Saudáveis</button>
+      <button class="filter-btn" data-filter="campaigns">📣 Com campanhas</button>
+      <button class="filter-btn" data-filter="issues">⚠️ Com problemas</button>
+    </div>
+  </div>
+
+  <!-- Cards grid -->
+  <div id="accounts-grid">
+    <div id="empty-state" style="display:none">
+      <div class="big-icon">🔍</div>
+      <p>Nenhuma conta encontrada para este filtro.</p>
+    </div>
+  </div>
+</main>
+
+<script>
+// ── CONFIG ────────────────────────────────────────────────
+const API = 'https://graph.facebook.com/v19.0';
+const ACCOUNT_FIELDS = 'id,name,account_status,balance,amount_spent,currency,has_payment_method,disable_reason,business';
+
+// ── STATE ─────────────────────────────────────────────────
+let token = localStorage.getItem('fb_token') || '';
+let allAccounts = [];
+let currentFilter = 'all';
+let searchQuery = '';
+let loading = false;
+
+// ── STATUS HELPERS ────────────────────────────────────────
+const STATUS_MAP = {
+  ACTIVE: 'ATIVO', DISABLED: 'DESABILITADO',
+  UNSETTLED: 'PAGAMENTO PENDENTE', CLOSED: 'ENCERRADO',
+  PENDING_RISK_REVIEW: 'REV. DE RISCO', IN_GRACE_PERIOD: 'PERÍODO DE GRAÇA',
+};
+
+function getCardStatus(acc) {
+  const s = acc.account_status;
+  if (s === 'DISABLED' || s === 'CLOSED') return { color: 'red', badge: 'badge-red' };
+  if (s === 'UNSETTLED' || s === 'PENDING_SETTLEMENT') return { color: 'orange', badge: 'badge-orange' };
+  if (!acc.has_payment_method) return { color: 'yellow', badge: 'badge-yellow' };
+  if (acc.is_ads_mcp_enabled === false) return { color: 'gray', badge: 'badge-gray' };
+  if ((acc.activeCampaigns || 0) > 0) return { color: 'green', badge: 'badge-green' };
+  return { color: 'blue', badge: 'badge-blue' };
+}
+
+function hasIssues(acc) {
+  const s = acc.account_status;
+  return s === 'DISABLED' || s === 'UNSETTLED' || s === 'CLOSED' || !acc.has_payment_method;
+}
+
+// ── CURRENCY FORMAT ───────────────────────────────────────
+function fmt(amount, currency) {
+  if (amount == null || amount === '') return '–';
+  const num = parseFloat(amount) / 100;
+  return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: currency || 'BRL', minimumFractionDigits: 2 }).format(num);
+}
+
+// ── FETCH ─────────────────────────────────────────────────
+async function apiFetch(url) {
+  const sep = url.includes('?') ? '&' : '?';
+  const r = await fetch(`${url}${sep}access_token=${token}`);
+  const data = await r.json();
+  if (data.error) throw new Error(data.error.message);
+  return data;
+}
+
+async function fetchAllAccounts() {
+  let url = `${API}/me/adaccounts?fields=${ACCOUNT_FIELDS}&limit=50`;
+  let items = [];
+  while (url) {
+    const data = await apiFetch(url);
+    items = items.concat(data.data || []);
+    url = data.paging?.next || null;
+  }
+  return items.map(a => ({
+    ...a,
+    id: a.id.replace('act_', ''),
+    account_status: normalizeStatus(a.account_status),
+    businessName: a.business?.name || '',
+  }));
+}
+
+function normalizeStatus(s) {
+  if (typeof s === 'number') {
+    const MAP = { 1:'ACTIVE', 2:'DISABLED', 3:'UNSETTLED', 7:'PENDING_RISK_REVIEW', 8:'PENDING_SETTLEMENT', 9:'IN_GRACE_PERIOD', 100:'PENDING_CLOSURE', 101:'CLOSED' };
+    return MAP[s] || String(s);
+  }
+  return s || 'UNKNOWN';
+}
+
+async function fetchActiveCampaigns(accountId) {
+  try {
+    const filter = encodeURIComponent(JSON.stringify([{ field: 'effective_status', operator: 'IN', value: ['ACTIVE'] }]));
+    const data = await apiFetch(`${API}/act_${accountId}/campaigns?fields=id&filtering=${filter}&summary=1&limit=1`);
+    return data.summary?.total_count ?? (data.data?.length ?? 0);
+  } catch { return null; }
+}
+
+// ── LOAD DATA ─────────────────────────────────────────────
+async function loadData() {
+  if (loading) return;
+  loading = true;
+  setRefreshLoading(true);
+  showSkeletons(8);
+
+  try {
+    const raw = await fetchAllAccounts();
+
+    // Load campaigns in parallel (batch of 6)
+    const enriched = [...raw];
+    for (let i = 0; i < enriched.length; i += 6) {
+      const batch = enriched.slice(i, i + 6);
+      const counts = await Promise.all(batch.map(a => fetchActiveCampaigns(a.id)));
+      counts.forEach((c, j) => { enriched[i + j].activeCampaigns = c; });
+    }
+
+    allAccounts = enriched;
+    updateSummary();
+    renderCards();
+    setLastUpdate();
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    loading = false;
+    setRefreshLoading(false);
+  }
+}
+
+// ── RENDER ────────────────────────────────────────────────
+function getFilteredAccounts() {
+  let list = allAccounts;
+
+  if (searchQuery) {
+    const q = searchQuery.toLowerCase();
+    list = list.filter(a =>
+      (a.name || '').toLowerCase().includes(q) ||
+      (a.businessName || '').toLowerCase().includes(q) ||
+      a.id.includes(q)
+    );
+  }
+
+  if (currentFilter === 'ok') {
+    list = list.filter(a => !hasIssues(a));
+  } else if (currentFilter === 'campaigns') {
+    list = list.filter(a => (a.activeCampaigns || 0) > 0);
+  } else if (currentFilter === 'issues') {
+    list = list.filter(a => hasIssues(a));
+  }
+
+  // Sort: issues first, then by campaigns desc
+  list.sort((a, b) => {
+    const aIssue = hasIssues(a) ? 1 : 0;
+    const bIssue = hasIssues(b) ? 1 : 0;
+    if (aIssue !== bIssue) return bIssue - aIssue;
+    return (b.activeCampaigns || 0) - (a.activeCampaigns || 0);
+  });
+
+  return list;
+}
+
+function renderCards() {
+  const grid = document.getElementById('accounts-grid');
+  const list = getFilteredAccounts();
+  const empty = document.getElementById('empty-state');
+
+  grid.innerHTML = '';
+  grid.appendChild(empty);
+
+  if (list.length === 0) {
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+
+  list.forEach(acc => {
+    grid.appendChild(buildCard(acc));
+  });
+}
+
+function buildCard(acc) {
+  const status = getCardStatus(acc);
+  const statusLabel = STATUS_MAP[acc.account_status] || acc.account_status;
+  const name = acc.name || `Conta #${acc.id}`;
+  const campaigns = acc.activeCampaigns;
+  const campaignText = campaigns === null ? '–' : campaigns;
+  const campaignColor = campaigns > 0 ? 'green' : (campaigns === 0 ? '' : '');
+
+  const balance = parseFloat(acc.balance) || 0;
+  const spent = parseFloat(acc.amount_spent) || 0;
+  const currency = acc.currency || 'BRL';
+
+  // Issues checklist
+  const s = acc.account_status;
+  const issues = [];
+
+  if (s === 'ACTIVE') {
+    issues.push({ ok: true,  icon: '✅', text: 'Conta ativa' });
+  } else if (s === 'UNSETTLED') {
+    issues.push({ ok: false, warn: false, icon: '🔴', text: 'Pagamento pendente (UNSETTLED)' });
+  } else if (s === 'DISABLED') {
+    issues.push({ ok: false, warn: false, icon: '🚫', text: 'Conta desabilitada' });
+  } else {
+    issues.push({ ok: false, warn: true, icon: '⚠️', text: statusLabel });
+  }
+
+  if (acc.has_payment_method) {
+    issues.push({ ok: true, icon: '💳', text: 'Método de pagamento ativo' });
+  } else {
+    issues.push({ ok: false, warn: true, icon: '💳', text: 'Sem método de pagamento' });
+  }
+
+  if (campaigns === null) {
+    issues.push({ ok: false, warn: true, icon: '📣', text: 'Campanhas não carregadas' });
+  } else if (campaigns > 0) {
+    issues.push({ ok: true, icon: '📣', text: `${campaigns} campanha(s) ativa(s)` });
+  } else {
+    issues.push({ ok: false, warn: true, icon: '📣', text: 'Nenhuma campanha ativa' });
+  }
+
+  const card = document.createElement('div');
+  card.className = 'account-card';
+  card.innerHTML = `
+    <div class="card-header">
+      <div class="status-dot ${status.color}"></div>
+      <div class="card-titles">
+        <div class="card-name" title="${name}">${name}</div>
+        ${acc.businessName ? `<div class="card-biz">${acc.businessName}</div>` : ''}
+        <div class="card-id">act_${acc.id}</div>
+      </div>
+      <span class="status-badge ${status.badge}">${statusLabel}</span>
+    </div>
+    <div class="card-body">
+      <div class="metrics-row">
+        <div class="metric">
+          <div class="metric-label">Campanhas ativas</div>
+          <div class="metric-value big ${campaignColor}">${campaignText}</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Saldo disponível</div>
+          <div class="metric-value">${balance > 0 ? fmt(acc.balance, currency) : '—'}</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Total gasto</div>
+          <div class="metric-value">${spent > 0 ? fmt(acc.amount_spent, currency) : '—'}</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Moeda</div>
+          <div class="metric-value">${currency}</div>
+        </div>
+      </div>
+      <div class="issues-list">
+        ${issues.map(i => `
+          <div class="issue-item ${i.ok ? 'ok' : (i.warn ? 'warn' : 'err')}">
+            <span class="issue-icon">${i.icon}</span>
+            <span class="issue-text">${i.text}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+  return card;
+}
+
+function updateSummary() {
+  const total = allAccounts.length;
+  const withCampaigns = allAccounts.filter(a => (a.activeCampaigns || 0) > 0).length;
+  const noPay = allAccounts.filter(a => !a.has_payment_method).length;
+  const issues = allAccounts.filter(a => ['DISABLED','UNSETTLED','CLOSED'].includes(a.account_status)).length;
+
+  document.getElementById('s-total').textContent = total;
+  document.getElementById('s-campaigns').textContent = withCampaigns;
+  document.getElementById('s-nopay').textContent = noPay;
+  document.getElementById('s-issues').textContent = issues;
+}
+
+// ── SKELETON ──────────────────────────────────────────────
+function showSkeletons(n) {
+  const grid = document.getElementById('accounts-grid');
+  grid.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const el = document.createElement('div');
+    el.className = 'skeleton-card skeleton';
+    grid.appendChild(el);
+  }
+}
+
+function showError(msg) {
+  const grid = document.getElementById('accounts-grid');
+  grid.innerHTML = `
+    <div id="empty-state">
+      <div class="big-icon">❌</div>
+      <p style="color:var(--red);margin-bottom:8px">${msg}</p>
+      <p style="font-size:.8rem">Verifique o access token e tente novamente.</p>
+    </div>
+  `;
+}
+
+// ── UI HELPERS ────────────────────────────────────────────
+function setRefreshLoading(on) {
+  const btn = document.getElementById('refresh-btn');
+  btn.innerHTML = on
+    ? '<div class="spinner"></div> Carregando...'
+    : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M1 4v6h6"/><path d="M23 20v-6h-6"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4-4.64 4.36A9 9 0 0 1 3.51 15"/></svg> Atualizar`;
+  btn.disabled = on;
+}
+
+function setLastUpdate() {
+  const now = new Date();
+  document.getElementById('last-update').textContent =
+    `Atualizado às ${now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+function showModal() { document.getElementById('token-modal').classList.remove('hidden'); }
+function hideModal() { document.getElementById('token-modal').classList.add('hidden'); }
+
+// ── EVENTS ────────────────────────────────────────────────
+document.getElementById('connect-btn').addEventListener('click', () => {
+  const val = document.getElementById('token-input').value.trim();
+  if (!val) {
+    document.getElementById('token-error').textContent = 'Cole o access token acima.';
+    document.getElementById('token-error').style.display = 'block';
+    return;
+  }
+  token = val;
+  localStorage.setItem('fb_token', token);
+  hideModal();
+  loadData();
+});
+
+document.getElementById('token-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('connect-btn').click();
+});
+
+document.getElementById('refresh-btn').addEventListener('click', () => {
+  if (!loading) loadData();
+});
+
+document.getElementById('token-btn').addEventListener('click', () => {
+  document.getElementById('token-input').value = token;
+  showModal();
+});
+
+document.getElementById('search-input').addEventListener('input', e => {
+  searchQuery = e.target.value;
+  renderCards();
+});
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFilter = btn.dataset.filter;
+    renderCards();
+  });
+});
+
+// ── INIT ──────────────────────────────────────────────────
+if (token) {
+  hideModal();
+  loadData();
+} else {
+  showModal();
+}
+</script>
+</body>
+</html>
